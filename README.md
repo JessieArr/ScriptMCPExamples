@@ -1,8 +1,27 @@
 # ScriptMCPExamples
 
+## Examples
+
+Each file in `examples/` is an MCP tool. Together they show least-privilege Deno permissions while still being useful on their own.
+
+| Tool | What it does | Sandbox lesson |
+| --- | --- | --- |
+| `hello` | Greet someone by name | No extra capabilities |
+| `weather-forecast` | Forecast for a city via Open-Meteo | Hostname-scoped `net` |
+| `git-inspect` | Status, log, diff, branch, or show | `run: ["git"]` with inspect-only argv |
+| `github-lookup` | Repo, issues, PRs, and releases | `net` + optional `GITHUB_TOKEN` (never returned) |
+| `workspace-notes` | Persist notes under `notes/` | `read`/`write` confined to `${workspace}/notes` |
+| `csv-query` | Filter and project a workspace or home CSV | Scoped `read` plus `~` expansion; optional TOON output |
+| `json-to-toon` | Convert a JSON string to TOON | Pure compute; no extra capabilities |
+| `sqlite-select` | SELECT/WITH against a workspace or home DB | `run: ["sqlite3"]` plus SELECT-only SQL |
+| `safe-file-read` | Read a home-directory file | `read` allow/deny plus credential redaction |
+| `package-info` | npm / crates.io / PyPI lookup | Registry host allowlist |
+| `wikipedia-summary` | Article extract and URL | Language-scoped `*.wikipedia.org` |
+| `file-hash` | SHA-256 / SHA-1 / SHA-512 of a file | Exact digest with workspace- or home-scoped `read` |
+
 ## Writing a tool
 
-Each MCP tool is a TypeScript (or JavaScript) module that **default-exports a plain object**. Files that start with `_` or `.` are ignored. The script has no dependency on an MCP SDK.
+Each MCP tool is a TypeScript (or JavaScript) module that **default-exports a plain object**. Files that start with `_` or `.` are ignored (for example [`examples/_path.ts`](examples/_path.ts) and [`examples/_toon.ts`](examples/_toon.ts) are shared helpers, not tools). The script has no dependency on an MCP SDK.
 
 ```ts
 export default {
@@ -120,6 +139,6 @@ These map to Deno flags:
 --allow-sys / --deny-sys
 ```
 
-`${workspace}` expands to the configured scripts directory. Use `"*"` in an allow or deny list for the unrestricted form of that flag (for example `net: ["*"]` → `--allow-net`). Empty lists grant or deny nothing for that capability.
+`${workspace}` expands to the configured scripts directory. `~` expands to `$HOME`. A trailing `/*` means that directory and its contents (Deno uses path prefixes, not globs). Use `"*"` in an allow or deny list for the unrestricted form of that flag (for example `net: ["*"]` → `--allow-net`). Empty lists grant or deny nothing for that capability.
 
 `console.log` from a script is redirected to stderr so it cannot break MCP JSON.
