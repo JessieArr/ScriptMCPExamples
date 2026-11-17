@@ -18,10 +18,15 @@ Each file in `examples/` is an MCP tool. Together they show least-privilege Deno
 | `package-info` | npm / crates.io / PyPI lookup | Registry host allowlist |
 | `wikipedia-summary` | Article extract and URL | Language-scoped `*.wikipedia.org` |
 | `file-hash` | SHA-256 / SHA-1 / SHA-512 of a file | Exact digest with workspace- or home-scoped `read` |
+| `ha-api-check` | Check that the Home Assistant API is up | `HA_URL` (with port) and `HA_TOKEN`; token is never returned |
+| `ha-light-on` | Turn on a light by `entity_id` | Same Home Assistant credentials; calls `light.turn_on` |
+| `ha-light-off` | Turn off a light by `entity_id` | Same Home Assistant credentials; calls `light.turn_off` |
+
+Home Assistant tools live in [`examples/home-assistant/`](examples/home-assistant/). ScriptMCP loads only the top level of a scripts folder, so add that directory as its own scripts folder.
 
 ## Writing a tool
 
-Each MCP tool is a TypeScript (or JavaScript) module that **default-exports a plain object**. Files that start with `_` or `.` are ignored (for example [`examples/_path.ts`](examples/_path.ts) and [`examples/_toon.ts`](examples/_toon.ts) are shared helpers, not tools). The script has no dependency on an MCP SDK.
+Each MCP tool is a TypeScript (or JavaScript) module that **default-exports a plain object**. Files that start with `_` or `.` are ignored (for example [`examples/_path.ts`](examples/_path.ts), [`examples/_toon.ts`](examples/_toon.ts), and [`examples/home-assistant/_ha.ts`](examples/home-assistant/_ha.ts) are shared helpers, not tools). The script has no dependency on an MCP SDK.
 
 ```ts
 export default {
