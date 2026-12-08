@@ -43,7 +43,7 @@ export function lightEntityId(entityId: string): string {
 
 export async function haFetch(
   path: string,
-  init?: { method?: string; body?: unknown },
+  init?: { method?: string; body?: unknown; responseType?: "json" | "text" | "image" },
 ): Promise<{ url: string; status: number; ok: boolean; body: unknown }> {
   const token = requiredEnv("HA_TOKEN");
   const url = haEndpoint(path);
@@ -55,7 +55,7 @@ export async function haFetch(
       method: init?.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
-        Accept: "application/json",
+        Accept: init?.responseType === "image" ? "image/*" : init?.responseType === "text" ? "text/plain" : "application/json",
         ...(hasBody ? { "Content-Type": "application/json" } : {}),
       },
       body: hasBody ? JSON.stringify(init.body) : undefined,
@@ -67,10 +67,26 @@ export async function haFetch(
   }
 
   let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
+  if (init?.responseType === "text") {
+    body = await response.text();
+  } else if (init?.responseType === "image" && response.ok) {
+    const mimeType = response.headers.get("Content-Type")?.split(";")[0].trim();
+    if (!mimeType?.startsWith("image/")) {
+      throw new Error("Home Assistant returned a non-image camera response");
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    // Encode in chunks to avoid exceeding the argument limit for large images.
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 8192) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    }
+    body = { mimeType, data: btoa(binary), encoding: "base64" };
+  } else {
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
   }
 
   return { url, status: response.status, ok: response.ok, body };

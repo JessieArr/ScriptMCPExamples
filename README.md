@@ -29,6 +29,43 @@ Each file in `examples/` is an MCP tool. Together they show least-privilege Deno
 
 Home Assistant tools live in [`examples/home-assistant/`](examples/home-assistant/). ScriptMCP loads only the top level of a scripts folder, so add that directory as its own scripts folder.
 
+## Home Assistant REST reads
+
+The tools in `examples/home-assistant/` cover the documented [REST API](https://developers.home-assistant.io/docs/api/rest/) GET endpoints. They use the same `HA_URL` (including port) and `HA_TOKEN` credentials as the existing tools, request only GETs, and carry read-only annotations. This scope excludes WebSocket commands, integration-specific/internal APIs (apart from the existing automation tools), and POST endpoints such as template rendering.
+
+| Tool | GET endpoint | Arguments |
+| --- | --- | --- |
+| `ha-api-check` (existing) | `/api/` | None |
+| `ha-config-get` | `/api/config` | None |
+| `ha-components-list` | `/api/components` | None |
+| `ha-events-list` | `/api/events` | None; lists listeners, not an event stream |
+| `ha-services-list` | `/api/services` | None; lists services without calling them |
+| `ha-states-list` | `/api/states` | None |
+| `ha-state-get` | `/api/states/<entity_id>` | Required `entity_id` |
+| `ha-history-get` | `/api/history/period[/<timestamp>]` | Optional `timestamp`, `end_time`, `entity_ids` array, `minimal_response`, `no_attributes`, `significant_changes_only` |
+| `ha-logbook-get` | `/api/logbook[/<timestamp>]` | Optional `timestamp`, `end_time`, `entity_id` |
+| `ha-error-log-get` | `/api/error_log` | None; returns plain text |
+| `ha-camera-image-get` | `/api/camera_proxy/<entity_id>` | Required `camera.*` `entity_id`; returns `{ mimeType, data, encoding: "base64" }` |
+| `ha-calendars-list` | `/api/calendars` | None |
+| `ha-calendar-events-list` | `/api/calendars/<entity_id>` | Required `calendar.*` `entity_id`, `start`, `end` |
+
+- Dates must be ISO 8601 timestamps with a timezone, such as `2026-01-01T00:00:00Z`. If both period bounds are supplied, the end must be after the start. History/logbook default to one day ago when `timestamp` is omitted.
+- History `entity_ids` maps to HA's comma-separated `filter_entity_id`; logbook `entity_id` maps to `entity`. History flags are sent only when `true`; `false` or omission leaves the server default in effect.
+- JSON endpoints return the HA response body unchanged. HTTP failures become tool errors with status and response details. The existing API check instead reports availability.
+- History, logbook, cameras, and calendars require the corresponding HA integrations and token permissions. Configuration access may require administrator privileges. Endpoint availability can vary by HA version.
+- Unfiltered state/history/logbook responses and camera images can be large. Logs, configuration, entity attributes, calendar details, and camera images may contain sensitive information even though the tools are read-only.
+
+Example arguments for `ha-history-get`:
+
+```json
+{
+  "timestamp": "2026-01-01T00:00:00Z",
+  "end_time": "2026-01-02T00:00:00Z",
+  "entity_ids": ["sensor.living_room_temperature"],
+  "no_attributes": true
+}
+```
+
 ## Home Assistant automations
 
 Automation tools use the same `HA_URL` and `HA_TOKEN` as the light tools. Configuration operations use Home Assistant's UI/internal endpoint `/api/config/automation/config/<id>` (GET, POST, DELETE), which requires administrator access and may change between HA versions. These endpoints manage UI-editable automations in `automations.yaml`, not arbitrary YAML includes or packages.
@@ -57,7 +94,7 @@ Example arguments for `ha-automation-create`:
 Run the mocked tests without Home Assistant credentials or network access (Node 22.6+):
 
 ```sh
-node --experimental-strip-types --test examples/home-assistant/_automation.test.ts
+node --experimental-strip-types --test examples/home-assistant/_automation.test.ts examples/home-assistant/_read.test.ts
 ```
 
 ## Writing a tool
