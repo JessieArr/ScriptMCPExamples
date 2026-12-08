@@ -21,8 +21,44 @@ Each file in `examples/` is an MCP tool. Together they show least-privilege Deno
 | `ha-api-check` | Check that the Home Assistant API is up | `HA_URL` (with port) and `HA_TOKEN`; token is never returned |
 | `ha-light-on` | Turn on a light by `entity_id` | Same Home Assistant credentials; calls `light.turn_on` |
 | `ha-light-off` | Turn off a light by `entity_id` | Same Home Assistant credentials; calls `light.turn_off` |
+| `ha-automation-list` | List loaded automation entities and configuration IDs | Same credentials; reads `/api/states` |
+| `ha-automation-get` | Read a complete automation configuration | Administrator token; configuration ID, not entity ID |
+| `ha-automation-create` | Save an automation with a caller-chosen ID | Administrator token; POST is an upsert |
+| `ha-automation-update` | Replace a complete automation configuration | Administrator token; POST is an upsert |
+| `ha-automation-delete` | Delete an automation configuration | Administrator token; no confirmation or backup |
 
 Home Assistant tools live in [`examples/home-assistant/`](examples/home-assistant/). ScriptMCP loads only the top level of a scripts folder, so add that directory as its own scripts folder.
+
+## Home Assistant automations
+
+Automation tools use the same `HA_URL` and `HA_TOKEN` as the light tools. Configuration operations use Home Assistant's UI/internal endpoint `/api/config/automation/config/<id>` (GET, POST, DELETE), which requires administrator access and may change between HA versions. These endpoints manage UI-editable automations in `automations.yaml`, not arbitrary YAML includes or packages.
+
+- `ha-automation-list` returns loaded automation entities, their state, alias, and configuration `id` (or `null` if unavailable). It does not enumerate unloaded/invalid YAML configurations.
+- Pass that configuration `id` to get/create/update/delete, **not** an `automation.*` entity ID. IDs must contain only letters, digits, underscores, or hyphens.
+- Create and update both make a single POST. **Either can overwrite an existing ID or create a missing ID.** Their separation allows per-tool harness policies; it does not add existence checks or atomic create-only/update-only guarantees.
+- Update replaces the whole configuration; read it first and preserve the fields you want to keep. An optional `config.id` must match the path ID.
+- Input JSON Schema and local validation enforce the configuration envelope, field types, modes, IDs, and required trigger/action or blueprint structure. Both modern plural keys and legacy singular keys are accepted. HA performs the final integration-specific validation; its HTTP error details are returned as tool errors.
+- Confirmation, authorization policies, and backups are left to the harness/caller. The tools do not add prompts, backups, or explicit reload calls. Mutation tools carry destructive annotations.
+
+Example arguments for `ha-automation-create`:
+
+```json
+{
+  "id": "llm_evening_light",
+  "config": {
+    "alias": "Evening light",
+    "triggers": [{ "trigger": "sun", "event": "sunset" }],
+    "actions": [{ "action": "light.turn_on", "target": { "entity_id": "light.kitchen" } }],
+    "mode": "single"
+  }
+}
+```
+
+Run the mocked tests without Home Assistant credentials or network access (Node 22.6+):
+
+```sh
+node --experimental-strip-types --test examples/home-assistant/_automation.test.ts
+```
 
 ## Writing a tool
 
